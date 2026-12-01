@@ -1,0 +1,32 @@
+[project]
+name = "aegis-auth-engine"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Jagan Sunkavalli", email = "jagansunkavalli07@gmail.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "argon2-cffi>=25.1.0",
+    "fastapi>=0.165.0",
+    "pydantic-settings>=2.16.3",
+    "pydantic[email]>=2.14.4",
+    "pyjwt>=2.15.1",
+    "uvicorn>=0.55.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.10,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "httpx>=0.29.0",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "ruff>=0.17.6",
+]
+
+[tool.uv.build-backend]
+module-name = "aegis"
