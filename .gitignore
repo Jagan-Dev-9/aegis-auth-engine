@@ -20,4 +20,4 @@ htmlcov/
 # Local databases
 *.db
 *.db-shm
-*.db-wal
+*.db-wal.vscode/

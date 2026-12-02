@@ -63,7 +63,8 @@ def register_exception_handlers(app: FastAPI) -> None:
         for err in errors:
             details.append(
                 {
-                    "field": ".".join(str(i) for i in err.get("loc",()) if i != "body") or "body",
+                    "field": ".".join(str(i) for i in err.get("loc", ()) if i != "body")
+                    or "body",
                     "issue": err.get("msg", "Invalid value"),
                 }
             )
@@ -89,7 +90,7 @@ def register_exception_handlers(app: FastAPI) -> None:
             500, "INTERNAL_SERVER_ERROR", "An unexpected internal error occurred", []
         )
 
-    app.add_exception_handler(AppError,app_error_handler)
-    app.add_exception_handler(RequestValidationError,validation_handler_request)
-    app.add_exception_handler(StarletteHTTPException,http_exception_handler)
-    app.add_exception_handler(Exception,unhandled_exception_handler)
+    app.add_exception_handler(AppError, app_error_handler)
+    app.add_exception_handler(RequestValidationError, validation_handler_request)
+    app.add_exception_handler(StarletteHTTPException, http_exception_handler)
+    app.add_exception_handler(Exception, unhandled_exception_handler)
