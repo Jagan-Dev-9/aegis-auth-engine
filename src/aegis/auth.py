@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 from uuid import uuid4
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, status, Response
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from pydantic import (
     BaseModel,
@@ -12,6 +12,11 @@ from aegis.config import settings
 from aegis.errors import AppError
 from aegis.jwt import create_access_token, decode_access_token
 from aegis.passwords import hash_password, verify_password
+from aegis.refresh import (
+    issue_refresh_token,
+    rotate_refresh_token,
+    revoke_refresh_token,
+)
 
 
 class RegisterRequest(BaseModel):
@@ -32,6 +37,12 @@ class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
     expires_in: int
+    refresh_token: str
+
+
+class RefreshRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    refresh_token: str = Field(min_length=16)
 
 
 @dataclass(slots=True)
@@ -85,5 +96,29 @@ async def login(payload: LoginRequest) -> TokenResponse:
     )
     if user is None or not verify:
         raise AppError(401, "INVALID_CREDENTIALS", "Invalid email or password")
+    refresh_token = issue_refresh_token(user.id)
     token = create_access_token(user.id)
-    return TokenResponse(access_token=token, expires_in=settings.ACCESS_TOKEN_TTL_SEC)
+    return TokenResponse(
+        access_token=token,
+        expires_in=settings.ACCESS_TOKEN_TTL_SEC,
+        refresh_token=refresh_token,
+    )
+
+
+@router.post("/refresh", response_model=TokenResponse)
+async def refresh(payload: RefreshRequest) -> TokenResponse:
+    user_id, new_refresh = rotate_refresh_token(payload.refresh_token)
+    if not any(u.id == user_id for u in _users_by_email.values()):
+        raise AppError(401, "INVALID_TOKEN", "User no longer exists")
+    access_token = create_access_token(user_id)
+    return TokenResponse(
+        access_token=access_token,
+        expires_in=settings.ACCESS_TOKEN_TTL_SEC,
+        refresh_token=new_refresh,
+    )
+
+
+@router.post("/logout")
+async def logout(payload: RefreshRequest) -> Response:
+    revoke_refresh_token(payload.refresh_token)
+    return Response(status.HTTP_204_NO_CONTENT)
