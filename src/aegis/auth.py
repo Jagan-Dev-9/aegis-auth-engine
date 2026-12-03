@@ -17,6 +17,7 @@ from aegis.refresh import (
     rotate_refresh_token,
     revoke_refresh_token,
 )
+from aegis.ratelimit import rate_limit
 
 
 class RegisterRequest(BaseModel):
@@ -74,7 +75,10 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 
 @router.post(
-    "/register", response_model=UserPublic, status_code=status.HTTP_201_CREATED
+    "/register",
+    response_model=UserPublic,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(rate_limit("register", max_requests=5, window_seconds=60))],
 )
 async def register(payload: RegisterRequest) -> UserPublic:
     email = payload.email.strip().lower()
@@ -87,7 +91,12 @@ async def register(payload: RegisterRequest) -> UserPublic:
     return UserPublic(id=user.id, email=user.email)
 
 
-@router.post("/login", response_model=TokenResponse, status_code=status.HTTP_200_OK)
+@router.post(
+    "/login",
+    response_model=TokenResponse,
+    status_code=status.HTTP_200_OK,
+    dependencies=[Depends(rate_limit("login", max_requests=10, window_seconds=60))],
+)
 async def login(payload: LoginRequest) -> TokenResponse:
     email = payload.email.strip().lower()
     user = _users_by_email.get(email)
@@ -118,7 +127,7 @@ async def refresh(payload: RefreshRequest) -> TokenResponse:
     )
 
 
-@router.post("/logout")
+@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
 async def logout(payload: RefreshRequest) -> Response:
     revoke_refresh_token(payload.refresh_token)
-    return Response(status.HTTP_204_NO_CONTENT)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
