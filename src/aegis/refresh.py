@@ -6,7 +6,7 @@ from aegis.config import settings
 from aegis.errors import AppError
 
 
-@dataclass(slots=True)  # what exactly is a data class
+@dataclass(slots=True)
 class RefreshTokenRecord:
     token_hash: str
     user_id: str
