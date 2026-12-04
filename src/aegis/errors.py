@@ -14,11 +14,13 @@ class AppError(Exception):
         code: str,
         message: str,
         details: list[dict[str, Any]] | None = None,
+        headers: dict[str,str] | None = None
     ) -> None:
         self.status_code = status_code
         self.code = code
         self.message = message
         self.details = details if details is not None else []
+        self.headers = headers
         super().__init__(message)
 
 
@@ -27,10 +29,12 @@ def error_response(
     code: str,
     message: str,
     details: list[dict[str, Any]] | None = None,
+    headers: dict[str,str] | None = None
 ):
     return JSONResponse(
         status_code=status_code,
         content={"error": {"code": code, "message": message, "details": details or []}},
+        headers=headers
     )
 
 
@@ -44,6 +48,7 @@ def register_exception_handlers(app: FastAPI) -> None:
             code=exc.code,
             message=exc.message,
             details=exc.details,
+            headers = exc.headers
         )
 
     # schema/field validation failure
