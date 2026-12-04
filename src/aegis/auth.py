@@ -18,6 +18,7 @@ from aegis.refresh import (
     revoke_refresh_token,
 )
 from aegis.ratelimit import rate_limit
+from http.cookies import SimpleCookie
 
 REFRESH_COOKIE_NAME = "refresh_token"
 
@@ -76,6 +77,18 @@ def _clear_refresh_cookie(response: Response) -> None:
         samesite="strict",
         path="/auth",
     )
+
+
+def _delete_cookie_header() -> str:
+    c = SimpleCookie()
+    c[REFRESH_COOKIE_NAME] = ""
+    c[REFRESH_COOKIE_NAME]["max-age"] = 0
+    c[REFRESH_COOKIE_NAME]["path"] = "/auth"
+    c[REFRESH_COOKIE_NAME]["httponly"] = True
+    c[REFRESH_COOKIE_NAME]["samesite"] = "strict"
+    if settings.ENVIRONMENT == "production":
+        c[REFRESH_COOKIE_NAME]["secure"] = True
+    return c[REFRESH_COOKIE_NAME].OutputString()
 
 
 async def get_current_user(
@@ -145,12 +158,16 @@ async def refresh(
         raise AppError(401, "MISSING_REFRESH_TOKEN", "Missing refresh token cookie")
     try:
         user_id, new_refresh = rotate_refresh_token(refresh_token)
-    except AppError:
-        _clear_refresh_cookie(response)
+    except AppError as exc:
+        exc.headers = {**(exc.headers or {}), "Set-Cookie": _delete_cookie_header()}
         raise
     if user_id not in _users_by_id:
-        _clear_refresh_cookie(response)
-        raise AppError(401, "INVALID_TOKEN", "User no longer exists")
+        raise AppError(
+            401,
+            "INVALID_TOKEN",
+            "User no longer exists",
+            headers={"Set-Cookie": _delete_cookie_header()},
+        )
 
     _set_refresh_cookie(response, new_refresh)
     access_token = create_access_token(user_id)
@@ -168,4 +185,5 @@ async def logout(
     if refresh_token:
         revoke_refresh_token(refresh_token)
     _clear_refresh_cookie(response)
-    return Response(status_code=status.HTTP_204_NO_CONTENT)
+    response.status_code = status.HTTP_204_NO_CONTENT
+    return response
